@@ -1,0 +1,28 @@
+<RCC>
+  <qresource prefix="/icons">
+    <file alias="app-logo.svg">icons/app-logo.svg</file>
+    <file alias="home.svg">icons/home.svg</file>
+    <file alias="recorder.svg">icons/recorder.svg</file>
+    <file alias="recordings.svg">icons/recordings.svg</file>
+    <file alias="settings.svg">icons/settings.svg</file>
+    <file alias="about.svg">icons/about.svg</file>
+    <file alias="window.svg">icons/window.svg</file>
+    <file alias="display.svg">icons/display.svg</file>
+    <file alias="play.svg">icons/play.svg</file>
+    <file alias="pause.svg">icons/pause.svg</file>
+    <file alias="stop.svg">icons/stop.svg</file>
+    <file alias="record.svg">icons/record.svg</file>
+    <file alias="folder.svg">icons/folder.svg</file>
+    <file alias="trash.svg">icons/trash.svg</file>
+    <file alias="rename.svg">icons/rename.svg</file>
+    <file alias="enhance.svg">icons/enhance.svg</file>
+    <file alias="export.svg">icons/export.svg</file>
+    <file alias="audio-on.svg">icons/audio-on.svg</file>
+    <file alias="audio-off.svg">icons/audio-off.svg</file>
+    <file alias="sun.svg">icons/sun.svg</file>
+    <file alias="moon.svg">icons/moon.svg</file>
+    <file alias="check.svg">icons/check.svg</file>
+    <file alias="info.svg">icons/info.svg</file>
+    <file alias="warning.svg">icons/warning.svg</file>
+  </qresource>
+</RCC>

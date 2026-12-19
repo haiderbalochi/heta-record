@@ -1,0 +1,110 @@
+name: Build Heta Record (Linux & Windows)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  linux-deb:
+    name: Linux Mint / Ubuntu 24.04 (.deb)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build dpkg-dev \
+            qt6-base-dev qt6-svg-dev \
+            libavcodec-dev libavformat-dev libavutil-dev \
+            libswscale-dev libswresample-dev libavfilter-dev \
+            libx11-dev libxext-dev libxfixes-dev libxrandr-dev \
+            libxcomposite-dev libxdamage-dev \
+            libpulse-dev libpipewire-0.3-dev
+
+      - name: Configure, Build & Test
+        run: |
+          cmake -S . -B build-test -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-test -j"$(nproc)"
+          ctest --test-dir build-test --output-on-failure
+
+      - name: Build .deb Installer
+        run: |
+          chmod +x packaging/linux/build_deb.sh
+          ./packaging/linux/build_deb.sh
+
+      - name: Upload Linux .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HetaRecord-1.0.1-amd64.deb
+          path: HetaRecord-1.0.1-amd64.deb
+
+  windows-exe:
+    name: Windows 10/11 x64 Installer (.exe)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.7.2'
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_msvc2019_64'
+          modules: 'qtsvg'
+
+      - name: Download FFmpeg Shared Dev SDK
+        shell: pwsh
+        run: |
+          $url = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-gpl-shared-8.1.zip"
+          Invoke-WebRequest -Uri $url -OutFile ffmpeg.zip
+          Expand-Archive -Path ffmpeg.zip -DestinationPath C:\ffmpeg-extract
+          $dir = Get-ChildItem C:\ffmpeg-extract | Select-Object -First 1
+          Move-Item $dir.FullName C:\ffmpeg
+          echo "FFMPEG_ROOT=C:\ffmpeg" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Configure & Build
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cmake -S . -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DFFMPEG_ROOT=C:\ffmpeg
+          cmake --build build-win
+
+      - name: Run Unit & Integration Tests
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\ffmpeg\bin;$env:Qt6_DIR\bin;$env:PATH"
+          ctest --test-dir build-win --output-on-failure
+
+      - name: Stage Qt & FFmpeg Runtime Dependencies
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-win64 | Out-Null
+          Copy-Item build-win\heta-record.exe dist-win64\
+          Copy-Item C:\ffmpeg\bin\*.dll dist-win64\
+          & "$env:Qt6_DIR\bin\windeployqt.exe" --release --no-translations dist-win64\heta-record.exe
+
+      - name: Build Inno Setup Installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DDistDir=$PWD\dist-win64" packaging\windows\installer.iss
+
+      - name: Verify Final Installer
+        shell: pwsh
+        run: |
+          if (!(Test-Path "HetaRecord-Setup-x64.exe")) {
+            Write-Error "HetaRecord-Setup-x64.exe was not generated!"
+            exit 1
+          }
+          Get-Item "HetaRecord-Setup-x64.exe" | Select-Object Name, Length, LastWriteTime
+
+      - name: Upload Windows .exe Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: HetaRecord-Setup-x64.exe
+          path: HetaRecord-Setup-x64.exe

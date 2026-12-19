@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Heta Record
+GenericName=Screen Recorder
+Comment=Lightweight native screen & window recorder
+Exec=heta-record
+Icon=heta-record
+Terminal=false
+Categories=AudioVideo;Recorder;Video;
+StartupNotify=true
+Keywords=screen;recorder;capture;video;audio;

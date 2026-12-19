@@ -30,7 +30,7 @@ jobs:
         run: |
           cmake -S . -B build-test -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-test -j"$(nproc)"
-          ctest --test-dir build-test --output-on-failure
+          QT_QPA_PLATFORM=offscreen ctest --test-dir build-test --output-on-failure
 
       - name: Build .deb Installer
         run: |
@@ -49,6 +49,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Setup Python 3.12 for Qt installer
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Install Qt 6
         uses: jurplel/install-qt-action@v4
         with:
@@ -57,6 +62,7 @@ jobs:
           target: 'desktop'
           arch: 'win64_msvc2019_64'
           modules: 'qtsvg'
+          setup-python: 'false'
 
       - name: Download FFmpeg Shared Dev SDK
         shell: pwsh
@@ -78,7 +84,8 @@ jobs:
       - name: Run Unit & Integration Tests
         shell: pwsh
         run: |
-          $env:PATH = "C:\ffmpeg\bin;$env:Qt6_DIR\bin;$env:PATH"
+          $qtBin = if ($env:QT_ROOT_DIR) { "$env:QT_ROOT_DIR\bin" } else { "$env:Qt6_DIR\bin" }
+          $env:PATH = "C:\ffmpeg\bin;$qtBin;$env:PATH"
           ctest --test-dir build-win --output-on-failure
 
       - name: Stage Qt & FFmpeg Runtime Dependencies
@@ -87,7 +94,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist-win64 | Out-Null
           Copy-Item build-win\heta-record.exe dist-win64\
           Copy-Item C:\ffmpeg\bin\*.dll dist-win64\
-          & "$env:Qt6_DIR\bin\windeployqt.exe" --release --no-translations dist-win64\heta-record.exe
+          $windeploy = if ($env:QT_ROOT_DIR -and (Test-Path "$env:QT_ROOT_DIR\bin\windeployqt.exe")) { "$env:QT_ROOT_DIR\bin\windeployqt.exe" } else { "windeployqt.exe" }
+          & $windeploy --release --no-translations dist-win64\heta-record.exe
 
       - name: Build Inno Setup Installer
         shell: pwsh

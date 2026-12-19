@@ -49,11 +49,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Python 3.12 for Qt installer
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
       - name: Install Qt 6
         uses: jurplel/install-qt-action@v4
         with:
@@ -61,8 +56,6 @@ jobs:
           host: 'windows'
           target: 'desktop'
           arch: 'win64_msvc2019_64'
-          modules: 'qtsvg'
-          setup-python: 'false'
 
       - name: Download FFmpeg Shared Dev SDK
         shell: pwsh
@@ -86,6 +79,7 @@ jobs:
         run: |
           $qtBin = if ($env:QT_ROOT_DIR) { "$env:QT_ROOT_DIR\bin" } else { "$env:Qt6_DIR\bin" }
           $env:PATH = "C:\ffmpeg\bin;$qtBin;$env:PATH"
+          $env:QT_QPA_PLATFORM = "offscreen"
           ctest --test-dir build-win --output-on-failure
 
       - name: Stage Qt & FFmpeg Runtime Dependencies
@@ -116,3 +110,9 @@ jobs:
         with:
           name: HetaRecord-Setup-x64.exe
           path: HetaRecord-Setup-x64.exe
+
+      - name: Upload Windows Portable Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: HetaRecord-Win64-Portable
+          path: dist-win64

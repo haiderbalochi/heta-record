@@ -3,6 +3,7 @@ name: Build Heta Record (Linux & Windows)
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
@@ -116,3 +117,42 @@ jobs:
         with:
           name: HetaRecord-Win64-Portable
           path: dist-win64
+
+  release:
+    name: Publish Public GitHub Release
+    needs: [ linux-deb, windows-exe ]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Package release assets
+        run: |
+          mkdir -p release-files
+          cp artifacts/HetaRecord-1.0.1-amd64.deb/HetaRecord-1.0.1-amd64.deb release-files/
+          cp artifacts/HetaRecord-Setup-x64.exe/HetaRecord-Setup-x64.exe release-files/
+          python3 -c "import shutil; shutil.make_archive('release-files/HetaRecord-1.0.1-Win64-Portable', 'zip', 'artifacts/HetaRecord-Win64-Portable')"
+          ls -lh release-files/
+
+      - name: Create or update public GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF}" != refs/tags/* ]]; then
+            TAG="v1.0.1"
+          fi
+          if gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-files/* --clobber --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release create "$TAG" release-files/* \
+              --repo "${GITHUB_REPOSITORY}" \
+              --target "${GITHUB_SHA}" \
+              --title "Heta Record $TAG" \
+              --notes "Public release for Linux (.deb) and Windows (.exe installer + portable zip)."
+          fi
